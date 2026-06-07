@@ -35,6 +35,28 @@ const fmtDate = (raw) => {
   } catch { return raw; }
 };
 
+// Helper to get deadline badge info
+const getDaysUntilDue = (dueDate) => {
+  if (!dueDate) return null;
+  const today = new Date();
+  const due = new Date(dueDate);
+  const diffTime = due - today;
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays;
+};
+
+const getDeadlineBadge = (dueDate) => {
+  const daysUntilDue = getDaysUntilDue(dueDate);
+  if (daysUntilDue === null) return null;
+  
+  if (daysUntilDue < 0) {
+    return { label: 'Overdue', color: '#EF4444', bg: 'rgba(239, 68, 68, 0.1)' };
+  } else if (daysUntilDue <= 1) {
+    return { label: 'Due Soon', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.1)' };
+  }
+  return null;
+};
+
 const MyTasksList = ({ tasks, onRefresh }) => {
   const [submitTarget, setSubmitTarget] = useState(null);
 
@@ -61,67 +83,89 @@ const MyTasksList = ({ tasks, onRefresh }) => {
   return (
     <>
       <div className="flex flex-col gap-2">
-        {tasks.map((task, i) => (
-          <div key={task._id}
-            className="task-card table-row-animate"
-            style={{ animationDelay: `${i * 0.06}s` }}>
+        {tasks.map((task, i) => {
+          const deadlineBadge = getDeadlineBadge(task.dueDate);
+          return (
+            <div key={task._id}
+              className="task-card table-row-animate"
+              style={{ animationDelay: `${i * 0.06}s` }}>
 
-            {/* Task info */}
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold truncate mb-0.5"
-                style={{ fontSize: '13.5px', color: '#E5E2E1', fontFamily: 'Inter, sans-serif' }}>
-                {task.title || 'Untitled Task'}
-              </p>
-              {fmtDate(task.dueDate) && (
-                <p className="flex items-center gap-1.5 text-[11.5px]" style={{ color: '#4B5563' }}>
-                  <IconCalendar />
-                  Due {fmtDate(task.dueDate)}
+              {/* Task info */}
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold truncate mb-0.5"
+                  style={{ fontSize: '13.5px', color: '#E5E2E1', fontFamily: 'Inter, sans-serif' }}>
+                  {task.title || 'Untitled Task'}
                 </p>
-              )}
-            </div>
+                {fmtDate(task.dueDate) && (
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 text-[11.5px]" style={{ color: '#4B5563' }}>
+                      <IconCalendar />
+                      Due {fmtDate(task.dueDate)}
+                    </div>
+                    {deadlineBadge && (
+                      <span style={{
+                        display: 'inline-block',
+                        paddingLeft: '6px',
+                        paddingRight: '6px',
+                        paddingTop: '2px',
+                        paddingBottom: '2px',
+                        borderRadius: '4px',
+                        fontSize: '10px',
+                        fontWeight: '600',
+                        color: deadlineBadge.color,
+                        backgroundColor: deadlineBadge.bg,
+                        fontFamily: 'Inter, sans-serif'
+                      }}>
+                        {deadlineBadge.label}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-2 shrink-0">
-              {(task.status === 'Claimed' || task.status === 'Submitted') && (
-                <button
-                  onClick={() => setSubmitTarget(task)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold cursor-pointer border transition-all"
-                  style={{
-                    background: 'rgba(59,130,246,0.08)',
-                    color: '#60A5FA',
-                    borderColor: 'rgba(59,130,246,0.25)',
-                    fontFamily: 'Inter, sans-serif',
-                    transition: 'background 0.15s, border-color 0.15s',
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.background = 'rgba(59,130,246,0.16)';
-                    e.currentTarget.style.borderColor = 'rgba(59,130,246,0.4)';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.background = 'rgba(59,130,246,0.08)';
-                    e.currentTarget.style.borderColor = 'rgba(59,130,246,0.25)';
-                  }}>
-                  <IconUpload />
-                  {task.status === 'Submitted' ? 'Re-submit' : 'Submit'}
-                </button>
-              )}
+              {/* Actions */}
+              <div className="flex items-center gap-2 shrink-0">
+                {(task.status === 'Claimed' || task.status === 'Submitted') && (
+                  <button
+                    onClick={() => setSubmitTarget(task)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold cursor-pointer border transition-all"
+                    style={{
+                      background: 'rgba(59,130,246,0.08)',
+                      color: '#60A5FA',
+                      borderColor: 'rgba(59,130,246,0.25)',
+                      fontFamily: 'Inter, sans-serif',
+                      transition: 'background 0.15s, border-color 0.15s',
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.background = 'rgba(59,130,246,0.16)';
+                      e.currentTarget.style.borderColor = 'rgba(59,130,246,0.4)';
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.background = 'rgba(59,130,246,0.08)';
+                      e.currentTarget.style.borderColor = 'rgba(59,130,246,0.25)';
+                    }}>
+                    <IconUpload />
+                    {task.status === 'Submitted' ? 'Re-submit' : 'Submit'}
+                  </button>
+                )}
 
-              {task.status ? (
-                <span
-                  className={`inline-block px-2.5 py-[3px] rounded-full text-[11px] font-medium ${STATUS_CLASS[task.status] || ''}`}
-                  style={{ fontFamily: 'Inter, sans-serif' }}>
-                  {task.status}
-                </span>
-              ) : (
-                <span
-                  className="inline-block px-2.5 py-[3px] rounded-full text-[11px] font-medium status-badge-Open"
-                  style={{ fontFamily: 'Inter, sans-serif' }}>
-                  —
-                </span>
-              )}
+                {task.status ? (
+                  <span
+                    className={`inline-block px-2.5 py-[3px] rounded-full text-[11px] font-medium ${STATUS_CLASS[task.status] || ''}`}
+                    style={{ fontFamily: 'Inter, sans-serif' }}>
+                    {task.status}
+                  </span>
+                ) : (
+                  <span
+                    className="inline-block px-2.5 py-[3px] rounded-full text-[11px] font-medium status-badge-Open"
+                    style={{ fontFamily: 'Inter, sans-serif' }}>
+                    —
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {submitTarget && (

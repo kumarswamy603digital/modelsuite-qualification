@@ -8,6 +8,29 @@ const STATUS_CLASS = {
   Rejected:  'status-badge-Rejected',
 };
 
+// Helper to calculate days until due date
+const getDaysUntilDue = (dueDate) => {
+  if (!dueDate) return null;
+  const today = new Date();
+  const due = new Date(dueDate);
+  const diffTime = due - today;
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays;
+};
+
+// Helper to get deadline badge info
+const getDeadlineBadge = (dueDate) => {
+  const daysUntilDue = getDaysUntilDue(dueDate);
+  if (daysUntilDue === null) return null;
+  
+  if (daysUntilDue < 0) {
+    return { label: 'Overdue', color: '#EF4444', bg: 'rgba(239, 68, 68, 0.1)' };
+  } else if (daysUntilDue <= 1) {
+    return { label: 'Due Soon', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.1)' };
+  }
+  return null;
+};
+
 const TaskCard = ({ task, showClaimButton = false, onClaimed }) => {
 
   const handleClaim = async () => {
@@ -18,6 +41,8 @@ const TaskCard = ({ task, showClaimButton = false, onClaimed }) => {
       alert(err.response?.data?.message || 'Failed to claim task');
     }
   };
+
+  const deadlineBadge = getDeadlineBadge(task.dueDate);
 
   return (
     <div className="bg-bg-card border border-border rounded-xl p-5 flex flex-col gap-3 hover:border-border-light hover:-translate-y-0.5 transition-all cursor-default">
@@ -40,9 +65,29 @@ const TaskCard = ({ task, showClaimButton = false, onClaimed }) => {
       {/* Meta row */}
       <div className="flex items-center justify-between flex-wrap gap-2 mt-auto">
         
-        <span className="text-[12px] text-text-faint">
-          {task.dueDate ? `Due: ${task.dueDate}` : 'No due date'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] text-text-faint">
+            {task.dueDate ? `Due: ${task.dueDate}` : 'No due date'}
+          </span>
+          {deadlineBadge && (
+            <span style={{
+              display: 'inline-block',
+              paddingLeft: '6px',
+              paddingRight: '6px',
+              paddingTop: '2px',
+              paddingBottom: '2px',
+              borderRadius: '4px',
+              fontSize: '10px',
+              fontWeight: '600',
+              color: deadlineBadge.color,
+              backgroundColor: deadlineBadge.bg,
+              fontFamily: 'Inter, sans-serif'
+            }}>
+              {deadlineBadge.label}
+            </span>
+          )}
+        </div>
+
         {task.createdBy?.name && (
           <span className="text-[12px] text-text-faint">By {task.createdBy.name}</span>
         )}

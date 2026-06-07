@@ -31,25 +31,21 @@ const getMyTasks = async (req, res) => {
   }
 };
 
-// @desc  Claim an open task
-// @route PUT /api/talent/tasks/:id/claim
+// @desc  Get a single task (with IDOR protection)
+// @route GET /api/talent/tasks/:id
 // @access Talent
-const claimTask = async (req, res) => {
+const getTaskById = async (req, res) => {
   try {
-    // Two talents can both pass the status === 'Open' check before either saves,
-    // then both write Claimed. Proper fix: findOneAndUpdate({ _id, status: 'Open' })
     const task = await Task.findById(req.params.id);
 
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    if (task.status !== 'Open') {
-      return res.status(400).json({ message: 'Task is no longer available' });
+    // IDOR Fix: Talent can only view tasks that are Open or assigned to them
+    if (task.status !== 'Open' && task.assignedTo?.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Unauthorized to view this task' });
     }
-    task.status = 'Claimed';
-    task.assignedTo = req.user._id;
-    await task.save();
 
     res.json(task);
   } catch (error) {
@@ -57,4 +53,26 @@ const claimTask = async (req, res) => {
   }
 };
 
-module.exports = { getAvailableTasks, getMyTasks, claimTask };
+// @desc  Claim an open task
+// @route PUT /api/talent/tasks/:id/claim
+// @access Talent
+const claimTask = async (req, res) => {
+  try {
+    // Race condition fix: Use findOneAndUpdate for atomic operation
+    const task = await Task.findOneAndUpdate(
+      { _id: req.params.id, status: 'Open' },
+      { status: 'Claimed', assignedTo: req.user._id },
+      { new: true }
+    );
+
+    if (!task) {
+      return res.status(404).json({ message: 'Task is no longer available' });
+    }
+
+    res.json(task);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+module.exports = { getAvailableTasks, getMyTasks, getTaskById, claimTask };

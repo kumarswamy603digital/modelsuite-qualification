@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { deleteTask } from '../../api/tasks';
 
 /* ── SVG Action Icons ── */
@@ -41,14 +42,60 @@ const STATUS_CLASS = {
   Rejected:  'status-badge-Rejected',
 };
 
-const TasksTable = ({ tasks, onEdit, onRefresh }) => {
+/* ── Confirmation Modal ── */
+const DeleteConfirmationModal = ({ task, onConfirm, onCancel }) => {
+  return (
+    <div className="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-[200] p-6"
+      onClick={onCancel}>
+      <div className="bg-bg-card border border-border rounded-xl w-full max-w-sm shadow-[0_32px_80px_rgba(0,0,0,0.6)] animate-modal-in"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="p-6 flex flex-col gap-4">
+          <h2 className="text-[16px] font-semibold text-text-primary">Delete Task?</h2>
+          <p className="text-[13.5px] text-text-muted">
+            Are you sure you want to delete <span className="font-semibold">{task?.title || 'this task'}</span>? This action cannot be undone.
+          </p>
+          <div className="flex gap-3 pt-2">
+            <button 
+              onClick={onCancel}
+              className="flex-1 py-2.5 bg-bg-input text-text-muted border border-border rounded-lg text-sm font-medium cursor-pointer hover:bg-bg-hover hover:text-text-primary transition-all font-sans">
+              Cancel
+            </button>
+            <button 
+              onClick={onConfirm}
+              className="flex-1 py-2.5 bg-danger/10 text-danger border border-danger/30 rounded-lg text-sm font-semibold cursor-pointer hover:bg-danger/20 transition-all font-sans">
+              Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
-  const handleDelete = async (id) => {
+const TasksTable = ({ tasks, onEdit, onRefresh }) => {
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDeleteClick = (task) => {
+    setDeleteTarget(task);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      await deleteTask(id);
+      await deleteTask(deleteTarget._id);
+      setDeleteTarget(null);
       onRefresh();
     } catch {
       alert('Failed to delete task');
+      setIsDeleting(false);
+    }
+  };
+
+  const handleCancelDelete = () => {
+    if (!isDeleting) {
+      setDeleteTarget(null);
     }
   };
 
@@ -66,97 +113,107 @@ const TasksTable = ({ tasks, onEdit, onRefresh }) => {
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse" style={{ fontSize: '13.5px' }}>
-        <thead>
-          <tr>
-            <th className="table-th">Title</th>
-            <th className="table-th">Status</th>
-            <th className="table-th">Assigned To</th>
-            <th className="table-th">Due Date</th>
-            <th className="table-th">Created</th>
-            <th className="table-th">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tasks.map((task, i) => (
-            <tr key={task._id}
-              className="table-row table-row-animate"
-              style={{ animationDelay: `${i * 0.05}s` }}>
-
-              {/* Title + description */}
-              <td className="table-td" style={{ maxWidth: '260px' }}>
-                <span className="block font-semibold truncate"
-                  style={{ color: '#E5E2E1', fontFamily: 'Inter, sans-serif', marginBottom: '2px' }}>
-                  {task.title || '—'}
-                </span>
-                {task.description && (
-                  <span className="block truncate" style={{ color: '#4B5563', fontSize: '12px', maxWidth: '240px' }}>
-                    {task.description}
-                  </span>
-                )}
-              </td>
-
-              {/* Status badge */}
-              <td className="table-td">
-                <span className={`inline-block px-2.5 py-[3px] rounded-full text-[11.5px] font-medium ${STATUS_CLASS[task.status] || 'status-badge-Open'}`}
-                  style={{ fontFamily: 'Inter, sans-serif' }}>
-                  {task.status || '—'}
-                </span>
-              </td>
-
-              {/* Assigned to */}
-              <td className="table-td" style={{ whiteSpace: 'nowrap' }}>
-                {task.assignedTo ? (
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="flex items-center justify-center text-[11px] font-bold text-white shrink-0"
-                      style={{
-                        width: '26px', height: '26px', borderRadius: '50%',
-                        background: getAvatarGradient(task.assignedTo.name || ''),
-                        fontFamily: 'Inter, sans-serif',
-                      }}>
-                      {task.assignedTo.name?.[0]?.toUpperCase()}
-                    </div>
-                    <span style={{ color: '#E5E2E1' }}>{task.assignedTo.name}</span>
-                  </div>
-                ) : (
-                  <span style={{ color: '#4B5563', fontSize: '13px' }}>Unassigned</span>
-                )}
-              </td>
-
-              {/* Due date */}
-              <td className="table-td" style={{ color: '#6B7280', whiteSpace: 'nowrap' }}>
-                {fmtDate(task.dueDate)}
-              </td>
-
-              {/* Created */}
-              <td className="table-td" style={{ color: '#4B5563', whiteSpace: 'nowrap', fontSize: '12.5px' }}>
-                {fmtDate(task.createdAt)}
-              </td>
-
-              {/* Actions */}
-              <td className="table-td">
-                <div className="flex gap-1.5">
-                  <button
-                    onClick={() => onEdit(task)}
-                    title="Edit task"
-                    className="action-btn action-btn-edit">
-                    <IconEdit />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(task._id)}
-                    title="Delete task"
-                    className="action-btn action-btn-delete">
-                    <IconDelete />
-                  </button>
-                </div>
-              </td>
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse" style={{ fontSize: '13.5px' }}>
+          <thead>
+            <tr>
+              <th className="table-th">Title</th>
+              <th className="table-th">Status</th>
+              <th className="table-th">Assigned To</th>
+              <th className="table-th">Due Date</th>
+              <th className="table-th">Created</th>
+              <th className="table-th">Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {tasks.map((task, i) => (
+              <tr key={task._id}
+                className="table-row table-row-animate"
+                style={{ animationDelay: `${i * 0.05}s` }}>
+
+                {/* Title + description */}
+                <td className="table-td" style={{ maxWidth: '260px' }}>
+                  <span className="block font-semibold truncate"
+                    style={{ color: '#E5E2E1', fontFamily: 'Inter, sans-serif', marginBottom: '2px' }}>
+                    {task.title || '—'}
+                  </span>
+                  {task.description && (
+                    <span className="block truncate" style={{ color: '#4B5563', fontSize: '12px', maxWidth: '240px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {task.description}
+                    </span>
+                  )}
+                </td>
+
+                {/* Status badge */}
+                <td className="table-td">
+                  <span className={`inline-block px-2.5 py-[3px] rounded-full text-[11.5px] font-medium ${STATUS_CLASS[task.status] || 'status-badge-Open'}`}
+                    style={{ fontFamily: 'Inter, sans-serif' }}>
+                    {task.status || '—'}
+                  </span>
+                </td>
+
+                {/* Assigned to */}
+                <td className="table-td" style={{ whiteSpace: 'nowrap' }}>
+                  {task.assignedTo ? (
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                        style={{
+                          width: '26px', height: '26px', borderRadius: '50%',
+                          background: getAvatarGradient(task.assignedTo.name || ''),
+                          fontFamily: 'Inter, sans-serif',
+                        }}>
+                        {task.assignedTo.name?.[0]?.toUpperCase()}
+                      </div>
+                      <span style={{ color: '#E5E2E1' }}>{task.assignedTo.name}</span>
+                    </div>
+                  ) : (
+                    <span style={{ color: '#4B5563', fontSize: '13px' }}>Unassigned</span>
+                  )}
+                </td>
+
+                {/* Due date */}
+                <td className="table-td" style={{ color: '#6B7280', whiteSpace: 'nowrap' }}>
+                  {fmtDate(task.dueDate)}
+                </td>
+
+                {/* Created */}
+                <td className="table-td" style={{ color: '#4B5563', whiteSpace: 'nowrap', fontSize: '12.5px' }}>
+                  {fmtDate(task.createdAt)}
+                </td>
+
+                {/* Actions */}
+                <td className="table-td">
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={() => onEdit(task)}
+                      title="Edit task"
+                      className="action-btn action-btn-edit">
+                      <IconEdit />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteClick(task)}
+                      title="Delete task"
+                      className="action-btn action-btn-delete">
+                      <IconDelete />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {deleteTarget && (
+        <DeleteConfirmationModal
+          task={deleteTarget}
+          onConfirm={handleConfirmDelete}
+          onCancel={handleCancelDelete}
+        />
+      )}
+    </>
   );
 };
 
